@@ -7,6 +7,7 @@ import {
 import { readServerProviderCookie } from "@/lib/ai/server-session";
 import {
   applyPolicyPostEnforcement,
+  normalizeIncomingTutorState,
   runPolicyPreCheck,
 } from "@/lib/tutor/policy";
 import { buildCompletionPrompt } from "@/lib/tutor/prompts/completion-prompt";
@@ -28,7 +29,10 @@ export async function POST(req: Request) {
       );
     }
 
-    const { sessionState, userMessage, action, providerConfig } = parsed.data;
+    const { userMessage, action, providerConfig } = parsed.data;
+    // Re-derive counters from turn history so the 3-turn / 2-hint limits hold
+    // even if the client snapshot is stale or tampered with.
+    const sessionState = normalizeIncomingTutorState(parsed.data.sessionState);
     const preCheck = runPolicyPreCheck(sessionState, userMessage, action);
 
     if (preCheck.blocked && preCheck.immediateResult) {

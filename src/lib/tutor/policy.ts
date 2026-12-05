@@ -37,6 +37,42 @@ export function createInitialTutorSessionState(): TutorSessionState {
   };
 }
 
+/**
+ * Re-derives authoritative counters from the persisted turn history so that a
+ * tampered or stale client snapshot cannot extend the 3-turn / 2-hint limits.
+ */
+export function normalizeIncomingTutorState(
+  state: TutorSessionState
+): TutorSessionState {
+  const learnerTurns = state.learnerTurns.slice(0, state.maxTurns);
+  const turnCount = Math.min(
+    state.maxTurns,
+    Math.max(state.turnCount, learnerTurns.length)
+  );
+  const hintCount = Math.min(
+    state.maxHints,
+    Math.max(state.hintCount, state.hintsGiven.length)
+  );
+  const clarificationCount = Math.min(
+    state.maxClarifications,
+    Math.max(0, state.clarificationCount)
+  );
+  const solutionRevealed =
+    state.solutionRevealed || state.stage === "completed";
+  const stage =
+    solutionRevealed || turnCount >= state.maxTurns ? "completed" : state.stage;
+
+  return {
+    ...state,
+    learnerTurns,
+    turnCount,
+    hintCount,
+    clarificationCount,
+    solutionRevealed,
+    stage,
+  };
+}
+
 export interface PolicyPreCheck {
   blocked: boolean;
   immediateResult?: {
@@ -255,8 +291,10 @@ export function applyPolicyPostEnforcement(
       checkpointsChecked: mergedCheckpoints,
       learnerTurns: updatedTurns,
       understanding,
-      completionEvidence: aiCandidate.completion?.evidence || evidence,
-      nextStep: aiCandidate.completion?.nextStep || nextStep,
+      // Evidence and next steps are always derived deterministically from the
+      // learner's real turns, so a model cannot fabricate either.
+      completionEvidence: evidence,
+      nextStep,
     };
 
     const response: TutorResponse = {

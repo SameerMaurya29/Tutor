@@ -116,6 +116,42 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
     setPan({ x: 0, y: 0 });
   };
 
+  /** Keyboard-based pan/zoom so the diagram is operable without a pointer. */
+  const handleCanvasKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = 24;
+    switch (e.key) {
+      case "ArrowUp":
+        e.preventDefault();
+        setPan((p) => ({ ...p, y: p.y + step }));
+        break;
+      case "ArrowDown":
+        e.preventDefault();
+        setPan((p) => ({ ...p, y: p.y - step }));
+        break;
+      case "ArrowLeft":
+        e.preventDefault();
+        setPan((p) => ({ ...p, x: p.x + step }));
+        break;
+      case "ArrowRight":
+        e.preventDefault();
+        setPan((p) => ({ ...p, x: p.x - step }));
+        break;
+      case "+":
+      case "=":
+        e.preventDefault();
+        setZoom((z) => Math.min(2.4, Number((z + 0.2).toFixed(2))));
+        break;
+      case "-":
+        e.preventDefault();
+        setZoom((z) => Math.max(0.5, Number((z - 0.2).toFixed(2))));
+        break;
+      case "0":
+        e.preventDefault();
+        handleResetView();
+        break;
+    }
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     draggingRef.current = true;
     dragStartRef.current = {
@@ -202,6 +238,10 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onKeyDown={handleCanvasKeyDown}
+        role="application"
+        aria-label="Diagram canvas. Use arrow keys to pan, + or - to zoom, 0 to reset."
+        tabIndex={0}
         className="relative flex min-h-[160px] max-h-[420px] w-full items-center justify-center overflow-hidden p-4 touch-none select-none cursor-grab active:cursor-grabbing"
       >
         {!svgMarkup ? (

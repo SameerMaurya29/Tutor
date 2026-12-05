@@ -229,11 +229,19 @@ export function ChatWorkspace() {
     [mode, savedNoteId, sessionCreatedAt, sessionId]
   );
 
-  // Auto-save active sessions after user activity
+  // Auto-save active sessions after user activity. Streaming updates fire many
+  // times per second, so debounce the (synchronous) localStorage write.
   useEffect(() => {
     if (isThinking) return;
     if (!messages.some((m) => m.role === "user")) return;
-    void persistSessionSnapshot(messages, tutorState);
+    // Persist completed runs immediately so History never misses the outcome.
+    const timer = setTimeout(
+      () => {
+        void persistSessionSnapshot(messages, tutorState);
+      },
+      tutorState.stage === "completed" ? 0 : 500
+    );
+    return () => clearTimeout(timer);
   }, [isThinking, messages, persistSessionSnapshot, tutorState]);
 
   const handleSaveNotes = async () => {
@@ -606,14 +614,13 @@ export function ChatWorkspace() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            role="tablist"
+            role="group"
             aria-label="Learning mode"
             className="inline-flex rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-0.5"
           >
             <button
               type="button"
-              role="tab"
-              aria-selected={mode === "challenge"}
+              aria-pressed={mode === "challenge"}
               onClick={() => handleModeSwitch("challenge")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors cursor-pointer ${
                 mode === "challenge"
@@ -626,8 +633,7 @@ export function ChatWorkspace() {
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={mode === "general"}
+              aria-pressed={mode === "general"}
               onClick={() => handleModeSwitch("general")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors cursor-pointer ${
                 mode === "general"

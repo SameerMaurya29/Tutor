@@ -53,6 +53,9 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-dvh overflow-x-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+        <a href="#main-content" className="flora-skip-link">
+          Skip to content
+        </a>
         <AppShell>{children}</AppShell>
       </body>
     </html>

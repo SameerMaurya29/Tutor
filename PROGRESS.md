@@ -4,6 +4,13 @@
 AI Provider Architecture Upgrade Complete & Verified (Ready for User Deployment / Live Keys)
 
 ## Completed
+- Improvement cycle (audit-driven hardening):
+  - **Problem alignment:** off-topic detection no longer misclassifies learner uncertainty ("not sure", "I don't know") as off-topic; correct traces written with number words ("index five", "three middle elements") are now evaluated; completion evidence and next steps are always derived deterministically from real turns instead of model text.
+  - **Policy integrity:** `normalizeIncomingTutorState` re-derives turn/hint/clarification counters from persisted turn history so a stale or tampered client snapshot cannot exceed the 3-turn / 2-hint / 1-clarification limits.
+  - **Security:** new `src/lib/ai/url-guard.ts` blocks SSRF via user-supplied provider endpoints (cloud metadata, loopback/private ranges, non-http schemes, embedded credentials); production cookie secret no longer falls back to a published constant; middleware blocks cross-origin API mutations and prunes its rate-limit map.
+  - **Performance:** session autosave is debounced (500 ms) instead of writing localStorage on every streaming token.
+  - **Accessibility:** skip-to-content link, focus moved into the mobile drawer, Escape closes it, and learning-mode buttons now use correct `aria-pressed` semantics instead of incomplete tab roles.
+  - **Testing:** Vitest now includes `.tsx` component tests (previously silently skipped), Oxc JSX transform enabled, Testing Library cleanup registered, and new unit/security/journey suites added (off-topic & evaluator edge cases, SSRF guard, cookie tamper, middleware rate limiting & CSRF, tampered-state enforcement, all six judging scenarios end-to-end).
 - Guided Lesson Rendering Fix (literal `\n` + missing Mermaid fences):
   - Fixed a bug where a lesson step showed raw `\n` sequences and a Mermaid diagram as plain text. Root cause: some models double-escape JSON newlines, so a step body arrived as a single physical line with literal `\n` runs (and the dropped fence meant the diagram never rendered).
   - `src/lib/lessons/lesson.ts`: added `normalizeEscapedNewlines` and applied it in `parseLesson` and `asLesson`, so double-escaped step bodies are restored to real line breaks at parse time (stored/serialized lessons stay clean for history + notes).

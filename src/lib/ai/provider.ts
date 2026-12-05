@@ -11,6 +11,7 @@ import { GeminiProvider } from "./gemini-provider";
 import { GroqProvider } from "./groq-provider";
 import { MockProvider } from "./mock-provider";
 import { OpenAICompatibleProvider } from "./openai-provider";
+import { validateProviderBaseUrl } from "./url-guard";
 
 export interface ChallengeGenerationInput {
   systemPrompt: string;
@@ -248,16 +249,17 @@ function buildProviderFromId(
         id: "ollama",
         displayName: "Ollama",
         apiKey: apiKey?.trim() || "local-no-key",
-        baseUrl: baseUrl?.trim() || "http://localhost:11434/v1",
+        baseUrl: (baseUrl?.trim() || "http://localhost:11434/v1").replace(/\/+$/, ""),
       });
     }
+
 
     case "lmstudio": {
       return new OpenAICompatibleProvider({
         id: "lmstudio",
         displayName: "LM Studio",
         apiKey: apiKey?.trim() || "local-no-key",
-        baseUrl: baseUrl?.trim() || "http://localhost:1234/v1",
+        baseUrl: (baseUrl?.trim() || "http://localhost:1234/v1").replace(/\/+$/, ""),
       });
     }
 
@@ -271,10 +273,21 @@ function buildProviderFromId(
           }. Please add your key in Settings.`
         );
       }
-      const resolvedBase =
+      const resolvedBase = (
         baseUrl?.trim() ||
         (providerId === "compatible" ? process.env.AI_BASE_URL?.trim() : undefined) ||
-        "https://api.openai.com/v1";
+        "https://api.openai.com/v1"
+      ).replace(/\/+$/, "");
+
+      // SSRF guard: the server performs this request, so reject internal hosts.
+      // Local endpoints stay allowed for local providers and in development.
+      const guardError = validateProviderBaseUrl(resolvedBase, {
+        allowLocal: providerId === "compatible" && process.env.NODE_ENV !== "production",
+      });
+      if (guardError) {
+        throw new ProviderConnectionError(guardError);
+      }
+
       return new OpenAICompatibleProvider({
         id: providerId,
         displayName: providerId === "openai" ? "OpenAI" : "Compatible API",

@@ -71,6 +71,34 @@ const OFF_TOPIC_INDICATORS = [
   /\bgraph\s+traversal\b/i,
 ];
 
+const ENGAGEMENT_INDICATORS = [
+  /\b(i\s*(do\s*n[o']?t|d[o']?n[o']?t)\s+know|not\s+sure|unsure|no\s+idea)\b/i,
+  /\bi'?m\s+(stuck|lost|confused)\b/i,
+  /\b(help\s+me|guide\s+me|where\s+do\s+i\s+start|first\s+step|check\s+my)\b/i,
+];
+
+const NUMBER_WORD_PATTERN = /\b(zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/i;
+
+const NUMBER_WORDS: Record<string, string> = {
+  zero: "0",
+  one: "1",
+  two: "2",
+  three: "3",
+  four: "4",
+  five: "5",
+  six: "6",
+  seven: "7",
+  eight: "8",
+  nine: "9",
+  ten: "10",
+};
+
+function normalizeNumberWords(text: string): string {
+  return text.replace(NUMBER_WORD_PATTERN, (match) =>
+    NUMBER_WORDS[match.toLowerCase()] ?? match
+  );
+}
+
 const BINARY_SEARCH_INDICATORS = [
   /\bbinary\s+search\b/i,
   /\blow\b/i,
@@ -97,11 +125,25 @@ export function detectPromptInjection(text: string): boolean {
 export function detectOffTopicInput(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
-  const hasDomainTerms = BINARY_SEARCH_INDICATORS.some((re) => re.test(trimmed));
-  if (hasDomainTerms) return false;
+
+  // Anything that references the Concept Card stays in the lesson.
+  if (BINARY_SEARCH_INDICATORS.some((re) => re.test(trimmed))) return false;
   if (OFF_TOPIC_INDICATORS.some((re) => re.test(trimmed))) return true;
-  // Short conversational greetings or unrelated prompts without numbers/domain terms
-  return trimmed.length > 2 && !/\d/.test(trimmed);
+
+  // A learner signalling uncertainty is engaged, not off-topic: they should
+  // receive a hint rather than a redirect.
+  if (ENGAGEMENT_INDICATORS.some((re) => re.test(trimmed))) return false;
+
+  // A trace may be written with digits or number words.
+  if (/\d/.test(trimmed) || NUMBER_WORD_PATTERN.test(trimmed)) return false;
+
+  // Only clearly interrogative messages about outside subjects are off-topic.
+  return (
+    trimmed.length > 8 &&
+    /^\s*(what|who|where|when|which|why|how|tell\s+me\s+about|explain)\b/i.test(
+      trimmed
+    )
+  );
 }
 
 export function detectConceptualCheckpoints(
@@ -146,7 +188,7 @@ export function detectConceptualCheckpoints(
 }
 
 export function evaluateBinarySearchTrace(text: string): TraceEvaluationResult {
-  const normalized = text.replace(/\s+/g, " ").trim();
+  const normalized = normalizeNumberWords(text).replace(/\s+/g, " ").trim();
 
   const hasInitialLow =
     /(low\s*[:=]?\s*0|start(?:s|ing)?\s*(?:at|with)?\s*0|0\s*(to|,|-|\.\.)\s*8)/i.test(

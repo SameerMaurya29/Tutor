@@ -10,10 +10,23 @@ function getCookieSecretKey(): Buffer {
     __floraCookieSecret?: string;
   };
   if (!globalStore.__floraCookieSecret) {
-    globalStore.__floraCookieSecret =
+    const configured =
       process.env.FLORA_COOKIE_SECRET?.trim() ||
-      process.env.VERCEL_PROJECT_ID?.trim() ||
-      "flora-dev-cookie-secret-change-in-prod";
+      process.env.VERCEL_PROJECT_ID?.trim();
+
+    if (configured) {
+      globalStore.__floraCookieSecret = configured;
+    } else if (process.env.NODE_ENV === "production") {
+      // Never fall back to a published constant in production: a known secret
+      // would let anyone forge an authenticated provider cookie. A random
+      // per-process secret keeps cookies valid for this instance only.
+      globalStore.__floraCookieSecret = crypto.randomBytes(32).toString("hex");
+      console.warn(
+        "[flora] FLORA_COOKIE_SECRET is not set. Using a random per-process secret; set it to keep AI sessions stable across restarts."
+      );
+    } else {
+      globalStore.__floraCookieSecret = "flora-dev-cookie-secret-change-in-prod";
+    }
   }
   return crypto
     .createHash("sha256")

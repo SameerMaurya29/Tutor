@@ -71,6 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const leaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mobileCloseRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     try {
@@ -111,6 +112,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (leaveTimerRef.current) clearTimeout(leaveTimerRef.current);
     };
   }, [pathname]);
+
+  // Move focus into the mobile drawer and allow Escape to dismiss it.
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    mobileCloseRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
 
   const isExpanded = pinned || hovered;
 
@@ -153,6 +165,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-dvh w-full bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-[var(--bg-surface)] focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:text-[var(--text-primary)] focus:outline-2 focus:outline-[var(--accent-primary)]"
+      >
+        Skip to main content
+      </a>
+
       {/* Desktop Claude-inspired hover/pin sidebar */}
       <aside
         aria-label="Primary navigation"
@@ -300,9 +319,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="flex items-center justify-between pb-4 border-b border-[var(--border-soft)]">
                   <FloraBrandMark />
                   <button
+                    ref={mobileCloseRef}
                     type="button"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-selected)]/45 cursor-pointer"
+                    className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-selected)]/45 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]"
                     aria-label="Close navigation menu"
                   >
                     <X className="h-4 w-4" />
@@ -340,7 +360,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        <main className="flex min-w-0 min-h-0 flex-1 flex-col">{children}</main>
+        <main id="main-content" className="flex min-w-0 min-h-0 flex-1 flex-col">{children}</main>
       </div>
 
       {!onboardingChecked && pathname === "/" && (
